@@ -5,8 +5,8 @@ Runs with no faster-whisper install and no model download.
 
 import json
 
-from transcribe.output import format_srt_time, write_json, write_srt
 from tests.test_cli import make_info, make_segment, make_word
+from transcribe.output import format_srt_time, write_json, write_srt
 
 
 def sample_segments():

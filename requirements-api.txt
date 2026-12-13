@@ -1,0 +1,6 @@
+# HTTP service dependencies (on top of requirements.txt).
+fastapi>=0.110
+uvicorn[standard]>=0.29
+prometheus-client>=0.20
+pydantic>=2.6
+python-multipart>=0.0.9
