@@ -1,16 +1,23 @@
 # whisper-transcription-demo
 
-> **This is a small from-scratch demo built to show basic Whisper usage. It is not affiliated with and contains no code from any employer.**
+[![CI](https://github.com/MAJAYKUMAR/whisper-transcription-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/MAJAYKUMAR/whisper-transcription-demo/actions/workflows/ci.yml)
 
-A tiny command-line demo: give it one audio file, and it prints the transcript with segment timestamps and word-level timings, using [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (a fast reimplementation of OpenAI's Whisper). That's all it does — one small package, one audio file, one transcript.
+> **Built from scratch; not affiliated with and contains no code from any employer.**
+
+A speech-to-text pipeline on [faster-whisper](https://github.com/SYSTRAN/faster-whisper):
+a CLI for files (single or batch, optional VAD silence skipping) and a
+FastAPI service for uploads, with segment + word timestamps, JSON/SRT
+export, WER evaluation, real-time-factor benchmarking, Prometheus
+metrics, and Docker/Kubernetes/Helm deployment.
 
 ## What it does
 
-- Loads a Whisper model (`tiny` by default — small and fast, good enough for a demo)
-- Transcribes a single audio file (wav, mp3, flac, ...)
-- Prints each segment as `[start --> end]  text`, followed by per-word timings
-- Auto-detects the spoken language unless you pass `--language`
-- Saves the transcript as JSON or SRT subtitles with `--output json|srt`
+- CLI: transcribe one or many audio files (wav, mp3, flac, ...), model loads once per batch
+- Optional `--vad` voice-activity detection to skip silence (fewer hallucinations, faster on long files)
+- Segment timestamps + per-word timings; language auto-detect unless `--language` is passed
+- JSON or SRT export with `--output json|srt`
+- HTTP API: `POST /transcribe` (multipart upload), `/health`, `/metrics`
+- Structured key=value logging with `X-Request-ID` tracing; Prometheus latency / real-time-factor metrics
 
 ## Install
 
@@ -65,6 +72,57 @@ Glue the sheet to the dark blue background.
 ```
 
 The JSON file holds the detected language, duration, and every segment with its word timings.
+
+## HTTP service
+
+```bash
+pip install -r requirements.txt -r requirements-api.txt
+LOAD_MODEL_ON_STARTUP=1 MODEL_NAME=base uvicorn app.main:app --port 8000
+
+curl -s -F file=@samples/OSR_us_000_0010_8k.wav -F vad=true \
+  http://localhost:8000/transcribe
+# {"language":"en","duration":33.6,"latency_seconds":1.9,
+#  "real_time_factor":0.057,"text":"...","segments":[...]}
+```
+
+Layered like the rest of the stack: `app/api` (HTTP), `app/services`
+(validation, concurrency cap, metrics), `app/core` (config, logging,
+errors, metrics), `app/infrastructure` (faster-whisper adapter), reusing
+the `transcribe/` CLI package underneath.
+
+## Evaluate and benchmark
+
+```bash
+python scripts/evaluate_wer.py --reference ref.txt --hypothesis hyp.txt
+python scripts/benchmark.py samples/*.wav --model base --device cuda
+```
+
+WER is word-level Levenshtein over normalized text. The benchmark
+reports real-time factor (processing time / audio duration; below 1 is
+faster than real time) per file plus the mean.
+
+## Deploy
+
+Multi-stage Docker image (builder venv -> slim non-root runtime with
+healthcheck):
+
+```bash
+docker build -t whisper-transcription:latest .
+docker run -p 8000:8000 whisper-transcription:latest
+```
+
+Kubernetes manifests in `k8s/` (probes, non-root security context,
+ConfigMap config) or Helm with optional HPA + ServiceMonitor:
+
+```bash
+kubectl apply -f k8s/
+helm install whisper ./helm/whisper-transcription \
+  --set model.name=base --set gpu.count=1 --set model.device=cuda \
+  --set model.computeType=float16 --set serviceMonitor.enabled=true
+```
+
+CI runs lint + tests and builds the image on every push/PR; `v*` tags
+publish to GHCR. Grafana dashboard in `monitoring/`.
 
 ## Tests
 
