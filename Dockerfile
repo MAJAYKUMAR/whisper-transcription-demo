@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+
+# ---- builder: install dependencies into a venv ----
+FROM python:3.12-slim AS builder
+
+ENV PIP_NO_CACHE_DIR=1
+WORKDIR /build
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY requirements.txt requirements-api.txt ./
+RUN pip install --upgrade pip && pip install -r requirements.txt -r requirements-api.txt
+
+# ---- runtime: slim image, non-root, only the venv + app code ----
+# For GPU inference, swap the runtime base for a CUDA image, e.g.
+# nvidia/cuda:12.4.1-runtime-ubuntu22.04 with Python 3.12 installed,
+# and set DEVICE=cuda / COMPUTE_TYPE=float16.
+FROM python:3.12-slim AS runtime
+
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    MODEL_NAME=tiny \
+    DEVICE=cpu \
+    COMPUTE_TYPE=int8 \
+    LOAD_MODEL_ON_STARTUP=1 \
+    PORT=8000 \
+    HF_HOME=/srv/.cache/huggingface
+
+RUN groupadd --system app && useradd --system --gid app --home /srv app
+WORKDIR /srv
+
+COPY --from=builder /opt/venv /opt/venv
+COPY --chown=app:app app/ ./app/
+COPY --chown=app:app transcribe/ ./transcribe/
+
+USER app
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

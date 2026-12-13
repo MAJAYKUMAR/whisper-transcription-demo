@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whisper-transcription
+  labels:
+    app: whisper-transcription
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: whisper-transcription
+  template:
+    metadata:
+      labels:
+        app: whisper-transcription
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: whisper-transcription
+          # Replace with your registry image, e.g. ghcr.io/majaykumar/whisper-transcription-demo:latest
+          image: whisper-transcription:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: whisper-transcription-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "2"
+              memory: 4Gi
+              # Uncomment for GPU nodes (and set DEVICE=cuda,
+              # COMPUTE_TYPE=float16 in the ConfigMap):
+              # nvidia.com/gpu: "1"
+            limits:
+              cpu: "4"
+              memory: 8Gi
+              # nvidia.com/gpu: "1"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            failureThreshold: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 15
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: model-cache
+              mountPath: /srv/.cache
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: model-cache
+          emptyDir: {}

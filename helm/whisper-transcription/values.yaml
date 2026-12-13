@@ -1,0 +1,47 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/majaykumar/whisper-transcription-demo
+  tag: latest
+  pullPolicy: IfNotPresent
+
+model:
+  name: tiny
+  device: cpu
+  computeType: int8
+  loadOnStartup: true
+
+config:
+  maxUploadMb: 100
+  maxConcurrentRequests: 2
+  logLevel: INFO
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8000
+
+resources:
+  requests:
+    cpu: "2"
+    memory: 4Gi
+  limits:
+    cpu: "4"
+    memory: 8Gi
+
+gpu:
+  count: 0
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 70
+
+serviceMonitor:
+  enabled: false
+  interval: 30s

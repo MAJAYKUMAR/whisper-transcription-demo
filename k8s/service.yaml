@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: whisper-transcription
+  labels:
+    app: whisper-transcription
+spec:
+  type: ClusterIP
+  selector:
+    app: whisper-transcription
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
