@@ -176,6 +176,24 @@ Audio duration: 33.6s
 | `scripts/get_sample.py` | Downloads the sample audio into `samples/` |
 | `samples/` | Empty by default; the sample lands here when you fetch it |
 
+
+## Security
+
+Set `API_KEYS` (comma-separated) to require an `X-API-Key` header or
+`Authorization: Bearer <key>` on the generation endpoints; `/health`
+and `/metrics` stay open for probes and scraping. Without `API_KEYS`
+auth is disabled and the service logs a warning at startup — fine
+locally, never for a public deployment. In Kubernetes, keys come from
+a Secret (`k8s/secret.example.yaml`, or Helm `apiKeysSecret`), never
+from git.
+
+Per-client rate limiting (token bucket, by API key or IP) defaults to
+60 requests/minute via `RATE_LIMIT_PER_MINUTE`; excess requests get
+`429` with `Retry-After`.
+
+`k8s/ingress.yaml` (or Helm `ingress.enabled=true`) exposes the
+service over HTTPS with cert-manager-issued certificates.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

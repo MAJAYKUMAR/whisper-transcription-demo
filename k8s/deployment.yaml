@@ -28,6 +28,9 @@ spec:
           envFrom:
             - configMapRef:
                 name: whisper-transcription-config
+            - secretRef:
+                name: whisper-transcription-secrets
+                optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
