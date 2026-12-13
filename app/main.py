@@ -23,6 +23,7 @@ from app.core.config import Settings
 from app.core.errors import ServiceError
 from app.core.logging import configure_logging, get_logger
 from app.core.security import install_security
+from app.core.tracing import install_tracing
 from app.infrastructure.engine import TranscriptionEngine
 from app.services.transcription import TranscriptionService, request_id_var
 
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     install_security(app)
+    install_tracing(app, "whisper-transcription")
 
     @app.middleware("http")
     async def _request_id(request: Request, call_next):
