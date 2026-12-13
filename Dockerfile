@@ -10,7 +10,7 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 COPY requirements.txt requirements-api.txt ./
-RUN pip install --upgrade pip && pip install -r requirements.txt -r requirements-api.txt
+RUN pip install --upgrade pip "setuptools>=78.1.1" && pip install -r requirements.txt -r requirements-api.txt
 
 # ---- runtime: slim image, non-root, only the venv + app code ----
 # For GPU inference, swap the runtime base for a CUDA image, e.g.
@@ -28,7 +28,14 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PORT=8000 \
     HF_HOME=/srv/.cache/huggingface
 
-RUN groupadd --system app && useradd --system --gid app --home /srv app
+# The python:3.12-slim tag lags Debian security updates; upgrade the
+# base OS packages (glibc/openssl/zstd) so fixed HIGH CVEs do not ship,
+# and keep the system setuptools past CVE-2025-47273 (fixed in 78.1.1).
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && /usr/local/bin/python -m pip install --no-cache-dir --upgrade "setuptools>=78.1.1" \
+    && groupadd --system app && useradd --system --gid app --home /srv app
 WORKDIR /srv
 
 COPY --from=builder /opt/venv /opt/venv
