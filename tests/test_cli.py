@@ -6,8 +6,6 @@ Runs with no faster-whisper install and no model download.
 
 from types import SimpleNamespace
 
-import pytest
-
 from transcribe import cli
 from transcribe.cli import format_time, main, parse_args, print_result
 
@@ -45,7 +43,7 @@ class TestFormatTime:
 class TestParseArgs:
     def test_defaults(self):
         args = parse_args(["some-audio.wav"])
-        assert args.audio == "some-audio.wav"
+        assert args.audio == ["some-audio.wav"]
         assert args.model == "tiny"
         assert args.language is None
         assert args.device == "cpu"
@@ -102,3 +100,13 @@ class TestMissingAudio:
         assert loaded == []
         err = capsys.readouterr().err
         assert "does-not-exist.wav" in err
+
+
+class TestBatchAndVad:
+    def test_multiple_files_and_vad_flag(self):
+        args = parse_args(["a.wav", "b.mp3", "--vad"])
+        assert args.audio == ["a.wav", "b.mp3"]
+        assert args.vad is True
+
+    def test_vad_off_by_default(self):
+        assert parse_args(["a.wav"]).vad is False

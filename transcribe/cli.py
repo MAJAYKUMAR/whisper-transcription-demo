@@ -23,7 +23,9 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description="Transcribe one audio file with faster-whisper."
     )
-    parser.add_argument("audio", help="Path to an audio file (wav, mp3, flac, ...)")
+    parser.add_argument(
+        "audio", nargs="+", help="Audio file(s) to transcribe (wav, mp3, flac, ...)"
+    )
     parser.add_argument(
         "--model",
         default=config.DEFAULT_MODEL,
@@ -38,6 +40,11 @@ def parse_args(argv=None):
         "--device",
         default=config.DEFAULT_DEVICE,
         help='Device to run on: "cpu" or "cuda" (default: cpu)',
+    )
+    parser.add_argument(
+        "--vad",
+        action="store_true",
+        help="Run voice-activity detection first and skip silence",
     )
     parser.add_argument(
         "--output",
@@ -77,8 +84,10 @@ def main(argv=None):
 
     # Fail fast: a missing file should not wait for the model to download
     # and load before erroring out.
-    if not os.path.exists(args.audio):
-        print(f"Error: audio file not found: {args.audio}", file=sys.stderr)
+    missing = [path for path in args.audio if not os.path.exists(path)]
+    if missing:
+        for path in missing:
+            print(f"Error: audio file not found: {path}", file=sys.stderr)
         return 2
 
     transcriber = Transcriber(
@@ -95,22 +104,25 @@ def main(argv=None):
         )
         return 1
 
-    print(f"Transcribing {args.audio} ...")
-    segments, info = transcriber.transcribe(
+    results = transcriber.transcribe_many(
         args.audio,
         language=args.language,
         word_timestamps=config.WORD_TIMESTAMPS,
+        vad_filter=args.vad,
     )
-    if args.output == "text":
-        print_result(segments, info)
-    elif args.output == "json":
-        out_path = os.path.splitext(args.audio)[0] + ".json"
-        write_json(segments, info, out_path)
-        print(f"Wrote transcript to {out_path}")
-    else:
-        out_path = os.path.splitext(args.audio)[0] + ".srt"
-        write_srt(segments, out_path)
-        print(f"Wrote transcript to {out_path}")
+    for audio_path, segments, info in results:
+        if len(results) > 1:
+            print(f"== {audio_path} ==")
+        if args.output == "text":
+            print_result(segments, info)
+        elif args.output == "json":
+            out_path = os.path.splitext(audio_path)[0] + ".json"
+            write_json(segments, info, out_path)
+            print(f"Wrote transcript to {out_path}")
+        else:
+            out_path = os.path.splitext(audio_path)[0] + ".srt"
+            write_srt(segments, out_path)
+            print(f"Wrote transcript to {out_path}")
     return 0
 
 

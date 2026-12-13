@@ -24,11 +24,34 @@ class Transcriber:
             self.model_name, device=self.device, compute_type=self.compute_type
         )
 
-    def transcribe(self, audio_path, language=None, word_timestamps=True):
-        """Transcribe one audio file; returns (segments, info)."""
+    def transcribe(
+        self, audio_path, language=None, word_timestamps=True, vad_filter=False
+    ):
+        """Transcribe one audio file; returns (segments, info).
+
+        vad_filter runs Silero VAD first and drops silence, which cuts
+        hallucinations on quiet stretches and speeds up long files.
+        """
         if self._model is None:
             self.load()
         segments, info = self._model.transcribe(
-            audio_path, language=language, word_timestamps=word_timestamps
+            audio_path,
+            language=language,
+            word_timestamps=word_timestamps,
+            vad_filter=vad_filter,
         )
-        return segments, info
+        # faster-whisper returns a generator; materialize so callers can
+        # iterate more than once (print + export, metrics, ...).
+        return list(segments), info
+
+    def transcribe_many(self, audio_paths, **kwargs):
+        """Transcribe several files with the already-loaded model.
+
+        Returns a list of (path, segments, info) in input order. The
+        model loads once for the whole batch.
+        """
+        if self._model is None:
+            self.load()
+        return [
+            (path, *self.transcribe(path, **kwargs)) for path in audio_paths
+        ]
