@@ -22,6 +22,7 @@ from app.api.routes import router
 from app.core.config import Settings
 from app.core.errors import ServiceError
 from app.core.logging import configure_logging, get_logger
+from app.core.security import install_security
 from app.infrastructure.engine import TranscriptionEngine
 from app.services.transcription import TranscriptionService, request_id_var
 
@@ -60,6 +61,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             status_code=exc.status_code,
             content={"error": {"code": exc.code, "message": exc.message}},
         )
+
+    install_security(app)
 
     @app.middleware("http")
     async def _request_id(request: Request, call_next):

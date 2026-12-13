@@ -81,3 +81,20 @@ def test_metrics():
     resp = client.get("/metrics")
     assert resp.status_code == 200
     assert "stt_requests_total" in resp.text
+
+
+def test_api_key_auth_and_rate_limit(monkeypatch):
+    from app.main import create_app
+
+    monkeypatch.setenv("API_KEYS", "secret-key")
+    monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "1")
+    secured = TestClient(create_app())
+
+    assert secured.get("/health").status_code == 200
+    files = {"file": ("a.wav", b"RIFF", "audio/wav")}
+    assert secured.post("/transcribe", files=files).status_code == 401
+    headers = {"Authorization": "Bearer secret-key"}
+    files = {"file": ("a.wav", b"RIFF", "audio/wav")}
+    assert secured.post("/transcribe", files=files, headers=headers).status_code == 503
+    files = {"file": ("a.wav", b"RIFF", "audio/wav")}
+    assert secured.post("/transcribe", files=files, headers=headers).status_code == 429
